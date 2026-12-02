@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cosmic Face Machine</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cosmic Mini Games</title>
   <style>
     * { box-sizing: border-box; }
 
@@ -12,132 +12,318 @@
       min-height: 100vh;
       display: grid;
       place-items: center;
-      overflow: hidden;
-      color: #f4eaff;
+      color: #f5eaff;
       font-family: system-ui, sans-serif;
       background:
-        radial-gradient(ellipse at 18% 20%, #472170 0, transparent 35%),
-        radial-gradient(ellipse at 82% 78%, #28145a 0, transparent 38%),
+        radial-gradient(ellipse at 15% 20%, #48216f 0, transparent 35%),
+        radial-gradient(ellipse at 85% 80%, #291450 0, transparent 40%),
         #10091f;
     }
 
-    .stars {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background-image:
-        radial-gradient(2px 2px at 15% 30%, #fff9, transparent),
-        radial-gradient(1px 1px at 72% 16%, #e5bdff, transparent),
-        radial-gradient(2px 2px at 88% 52%, #fff8, transparent),
-        radial-gradient(1px 1px at 38% 77%, #d5a4ff, transparent),
-        radial-gradient(1px 1px at 61% 88%, #fff9, transparent);
-      background-size: 280px 240px;
-      animation: drift 24s linear infinite;
-    }
-
-    @keyframes drift {
-      to { transform: translate3d(-35px, 25px, 0); }
-    }
-
     main {
-      position: relative;
-      width: min(90vw, 560px);
-      padding: 48px 30px;
+      width: min(92vw, 700px);
+      padding: 32px;
       text-align: center;
-      border: 1px solid #bc75ff55;
-      border-radius: 28px;
-      background: #180d2dcc;
-      box-shadow: 0 0 70px #9d42ff20, inset 0 0 35px #ae5dff0c;
-      backdrop-filter: blur(12px);
+      border: 1px solid #bc75ff66;
+      border-radius: 24px;
+      background: #180d2ddd;
+      box-shadow: 0 0 60px #9d42ff22;
     }
 
     h1 {
-      margin: 0 0 10px;
-      font-size: clamp(2rem, 7vw, 3.3rem);
-      letter-spacing: -.04em;
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 7vw, 3rem);
       background: linear-gradient(90deg, #fff, #d9a8ff, #a980ff);
       color: transparent;
       background-clip: text;
     }
 
-    p { color: #c6afd9; margin: 0 0 30px; }
+    p { color: #c6afd9; }
 
-    .buttons {
+    nav {
       display: flex;
       justify-content: center;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
+      margin: 22px 0;
     }
 
     button {
       color: #f6eaff;
       background: #241139;
       border: 1px solid #bc75ff;
-      border-radius: 14px;
-      padding: 13px 20px;
+      border-radius: 12px;
+      padding: 11px 18px;
       font: inherit;
       cursor: pointer;
-      transition: transform .2s, background .2s, box-shadow .2s;
+      transition: .2s;
     }
 
     button:hover {
-      transform: translateY(-3px);
       background: #351653;
-      box-shadow: 0 0 22px #b45cff70;
+      box-shadow: 0 0 20px #b45cff66;
+      transform: translateY(-2px);
     }
 
-    button:active { transform: scale(.96); }
+    button.active { background: #63339a; }
 
-    #face {
-      min-height: 90px;
-      margin-top: 24px;
-      font-size: 4rem;
-      opacity: 0;
-      transform: scale(.6) rotate(-12deg);
-      transition: opacity .25s, transform .35s cubic-bezier(.2, 1.5, .5, 1);
+    #game {
+      min-height: 300px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #bc75ff55;
+      border-radius: 16px;
+      background: #0d0718;
+      overflow: hidden;
     }
 
-    #face.show {
-      opacity: 1;
-      transform: scale(1) rotate(0);
+    .game-content { padding: 24px; }
+
+    canvas {
+      display: block;
+      width: min(100%, 560px);
+      height: auto;
+      border-radius: 10px;
+      background: #090611;
+      touch-action: none;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    .score {
+      margin: 0 0 10px;
+      color: #e7cfff;
+      font-size: 1.1rem;
     }
+
+    .big-emoji { font-size: 3rem; }
+
+    .target {
+      width: 90px;
+      height: 90px;
+      margin: 20px auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d19aff;
+      border-radius: 50%;
+      background: #46206b;
+      font-size: 2rem;
+      cursor: pointer;
+      user-select: none;
+      transition: transform .12s;
+    }
+
+    .target:active { transform: scale(.9); }
+
+    .hint { font-size: .9rem; opacity: .8; }
   </style>
 </head>
 <body>
-  <div class="stars"></div>
-
   <main>
-    <h1>Cosmic Face Machine</h1>
-    <p>Tap a button. Receive a face from the void.</p>
+    <h1>Cosmic Mini Games</h1>
+    <p>Pick a game and have a tiny space break.</p>
 
-    <div class="buttons">
-      <button data-face="(☞ﾟヮﾟ)☞">Goofy</button>
-      <button data-face="ಠ_ಠ">Judgmental</button>
-      <button data-face="ლ(ಠ益ಠლ)">Tiny Rage</button>
-    </div>
+    <nav aria-label="Choose a game">
+      <button class="active" data-game="pong">Pong</button>
+      <button data-game="clicker">Cosmic Clicker</button>
+      <button data-game="memory">Memory Match</button>
+    </nav>
 
-    <div id="face" aria-live="polite"></div>
+    <section id="game" aria-live="polite"></section>
   </main>
 
   <script>
-    const face = document.querySelector("#face");
-    let hideTimer;
+    const gameBox = document.querySelector("#game");
+    const gameButtons = [...document.querySelectorAll("nav button")];
+    let animationId;
 
-    document.querySelectorAll("button").forEach(button => {
+    function stopGame() {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+
+    function setActive(name) {
+      gameButtons.forEach(button =>
+        button.classList.toggle("active", button.dataset.game === name)
+      );
+    }
+
+    function showPong() {
+      stopGame();
+      gameBox.innerHTML = `
+        <div class="game-content">
+          <p class="score">You: <b id="playerScore">0</b> &nbsp;·&nbsp; CPU: <b id="cpuScore">0</b></p>
+          <canvas id="pong" width="560" height="300" aria-label="Pong game"></canvas>
+          <p class="hint">Move your mouse or finger over the game to control your paddle.</p>
+        </div>`;
+
+      const canvas = document.querySelector("#pong");
+      const ctx = canvas.getContext("2d");
+      const playerScoreEl = document.querySelector("#playerScore");
+      const cpuScoreEl = document.querySelector("#cpuScore");
+
+      const paddleH = 68, paddleW = 10;
+      let playerY = 116, cpuY = 116;
+      let ballX = 280, ballY = 150, ballVX = 4, ballVY = 2;
+      let playerScore = 0, cpuScore = 0;
+
+      function movePlayer(event) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleY = canvas.height / rect.height;
+        playerY = (event.clientY - rect.top) * scaleY - paddleH / 2;
+        playerY = Math.max(0, Math.min(canvas.height - paddleH, playerY));
+      }
+
+      canvas.addEventListener("pointermove", movePlayer);
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = "#65417f";
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#d8a6ff";
+        ctx.fillRect(24, playerY, paddleW, paddleH);
+        ctx.fillStyle = "#a777e8";
+        ctx.fillRect(canvas.width - 34, cpuY, paddleW, paddleH);
+
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.shadowColor = "#c387ff";
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ballX += ballVX;
+        ballY += ballVY;
+
+        if (ballY < 8 || ballY > canvas.height - 8) ballVY *= -1;
+
+        cpuY += (ballY - (cpuY + paddleH / 2)) * 0.055;
+        cpuY = Math.max(0, Math.min(canvas.height - paddleH, cpuY));
+
+        if (ballX < 34 && ballY > playerY && ballY < playerY + paddleH) {
+          ballVX = Math.abs(ballVX) * 1.04;
+          ballVY += (ballY - (playerY + paddleH / 2)) * 0.04;
+        }
+
+        if (ballX > canvas.width - 34 && ballY > cpuY && ballY < cpuY + paddleH) {
+          ballVX = -Math.abs(ballVX) * 1.04;
+          ballVY += (ballY - (cpuY + paddleH / 2)) * 0.04;
+        }
+
+        if (ballX < 0) {
+          cpuScore++;
+          cpuScoreEl.textContent = cpuScore;
+          resetBall(-1);
+        } else if (ballX > canvas.width) {
+          playerScore++;
+          playerScoreEl.textContent = playerScore;
+          resetBall(1);
+        }
+
+        animationId = requestAnimationFrame(draw);
+      }
+
+      function resetBall(direction) {
+        ballX = canvas.width / 2;
+        ballY = canvas.height / 2;
+        ballVX = 4 * direction;
+        ballVY = Math.random() * 4 - 2;
+      }
+
+      draw();
+    }
+
+    function showClicker() {
+      stopGame();
+      let score = 0;
+      gameBox.innerHTML = `
+        <div class="game-content">
+          <div class="big-emoji">🌌</div>
+          <h2>Cosmic Clicker</h2>
+          <p>Stars collected: <b id="clickScore">0</b></p>
+          <button id="starButton">Collect a star ✨</button>
+        </div>`;
+      document.querySelector("#starButton").addEventListener("click", () => {
+        document.querySelector("#clickScore").textContent = ++score;
+      });
+    }
+
+    function showMemory() {
+      stopGame();
+      const symbols = ["🪐", "🌙", "⭐", "☄️", "🌍", "👾"];
+      let cards = [...symbols, ...symbols].sort(() => Math.random() - 0.5);
+      let opened = [], matched = 0, locked = false;
+
+      gameBox.innerHTML = `
+        <div class="game-content">
+          <h2>Memory Match</h2>
+          <p>Find all the matching space symbols.</p>
+          <div id="cards" style="display:grid;grid-template-columns:repeat(4,60px);gap:9px;justify-content:center"></div>
+          <p id="memoryStatus" class="hint"></p>
+        </div>`;
+
+      const area = document.querySelector("#cards");
+      const status = document.querySelector("#memoryStatus");
+
+      cards.forEach((symbol, index) => {
+        const card = document.createElement("button");
+        card.textContent = "✦";
+        card.setAttribute("aria-label", "Hidden card");
+        card.style.padding = "12px 0";
+        card.addEventListener("click", () => {
+          if (locked || card.dataset.open || card.dataset.matched) return;
+          card.textContent = symbol;
+          card.dataset.open = "yes";
+          opened.push({ card, symbol });
+
+          if (opened.length === 2) {
+            locked = true;
+            if (opened[0].symbol === opened[1].symbol) {
+              opened.forEach(item => {
+                item.card.dataset.matched = "yes";
+                item.card.style.background = "#4a2867";
+              });
+              matched += 2;
+              opened = [];
+              locked = false;
+              if (matched === cards.length) status.textContent = "You found them all! ✨";
+            } else {
+              setTimeout(() => {
+                opened.forEach(item => {
+                  item.card.textContent = "✦";
+                  delete item.card.dataset.open;
+                });
+                opened = [];
+                locked = false;
+              }, 750);
+            }
+          }
+        });
+        area.appendChild(card);
+      });
+    }
+
+    const games = {
+      pong: showPong,
+      clicker: showClicker,
+      memory: showMemory
+    };
+
+    gameButtons.forEach(button => {
       button.addEventListener("click", () => {
-        clearTimeout(hideTimer);
-        face.textContent = button.dataset.face;
-        face.classList.add("show");
-
-        hideTimer = setTimeout(() => {
-          face.classList.remove("show");
-        }, 1600);
+        const name = button.dataset.game;
+        setActive(name);
+        games[name]();
       });
     });
+
+    showPong();
   </script>
 </body>
 </html>
