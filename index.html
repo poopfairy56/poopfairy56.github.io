@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cosmic Face Machine</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: #f4eaff;
+      font-family: system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse at 18% 20%, #472170 0, transparent 35%),
+        radial-gradient(ellipse at 82% 78%, #28145a 0, transparent 38%),
+        #10091f;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(2px 2px at 15% 30%, #fff9, transparent),
+        radial-gradient(1px 1px at 72% 16%, #e5bdff, transparent),
+        radial-gradient(2px 2px at 88% 52%, #fff8, transparent),
+        radial-gradient(1px 1px at 38% 77%, #d5a4ff, transparent),
+        radial-gradient(1px 1px at 61% 88%, #fff9, transparent);
+      background-size: 280px 240px;
+      animation: drift 24s linear infinite;
+    }
+
+    @keyframes drift {
+      to { transform: translate3d(-35px, 25px, 0); }
+    }
+
+    main {
+      position: relative;
+      width: min(90vw, 560px);
+      padding: 48px 30px;
+      text-align: center;
+      border: 1px solid #bc75ff55;
+      border-radius: 28px;
+      background: #180d2dcc;
+      box-shadow: 0 0 70px #9d42ff20, inset 0 0 35px #ae5dff0c;
+      backdrop-filter: blur(12px);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 7vw, 3.3rem);
+      letter-spacing: -.04em;
+      background: linear-gradient(90deg, #fff, #d9a8ff, #a980ff);
+      color: transparent;
+      background-clip: text;
+    }
+
+    p { color: #c6afd9; margin: 0 0 30px; }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      color: #f6eaff;
+      background: #241139;
+      border: 1px solid #bc75ff;
+      border-radius: 14px;
+      padding: 13px 20px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform .2s, background .2s, box-shadow .2s;
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      background: #351653;
+      box-shadow: 0 0 22px #b45cff70;
+    }
+
+    button:active { transform: scale(.96); }
+
+    #face {
+      min-height: 90px;
+      margin-top: 24px;
+      font-size: 4rem;
+      opacity: 0;
+      transform: scale(.6) rotate(-12deg);
+      transition: opacity .25s, transform .35s cubic-bezier(.2, 1.5, .5, 1);
+    }
+
+    #face.show {
+      opacity: 1;
+      transform: scale(1) rotate(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+
+  <main>
+    <h1>Cosmic Face Machine</h1>
+    <p>Tap a button. Receive a face from the void.</p>
+
+    <div class="buttons">
+      <button data-face="(☞ﾟヮﾟ)☞">Goofy</button>
+      <button data-face="ಠ_ಠ">Judgmental</button>
+      <button data-face="ლ(ಠ益ಠლ)">Tiny Rage</button>
+    </div>
+
+    <div id="face" aria-live="polite"></div>
+  </main>
+
+  <script>
+    const face = document.querySelector("#face");
+    let hideTimer;
+
+    document.querySelectorAll("button").forEach(button => {
+      button.addEventListener("click", () => {
+        clearTimeout(hideTimer);
+        face.textContent = button.dataset.face;
+        face.classList.add("show");
+
+        hideTimer = setTimeout(() => {
+          face.classList.remove("show");
+        }, 1600);
+      });
+    });
+  </script>
+</body>
+</html>
