@@ -674,16 +674,32 @@
       memory: showMemory
     };
 
-    gameButtons.forEach(button => {
-      button.addEventListener("click", () => {
-        const name = button.dataset.game;
+   gameButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    const name = button.dataset.game;
 
-        if (!games[name]) return;
+    if (!games[name]) return;
 
-        setActive(name);
-        games[name]();
-      });
-    });
+    setActive(name);
+
+    try {
+      games[name]();
+    } catch (error) {
+      console.error("Game error:", error);
+
+      gameBox.innerHTML = `
+        <div class="game-content">
+          <h2>Oops! Cosmic Error 💥</h2>
+          <p>Something went wrong starting the game:</p>
+          <p id="gameError"></p>
+        </div>
+      `;
+
+      document.querySelector("#gameError").textContent =
+        error.message;
+    }
+  });
+});
 
   // Start Pong immediately.
 setActive("pong");
