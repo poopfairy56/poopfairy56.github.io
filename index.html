@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cosmic Mini Games</title>
+
   <style>
     * { box-sizing: border-box; }
 
@@ -18,6 +19,7 @@
         radial-gradient(ellipse at 15% 20%, #48216f 0, transparent 35%),
         radial-gradient(ellipse at 85% 80%, #291450 0, transparent 40%),
         #10091f;
+      padding: 20px 0;
     }
 
     main {
@@ -36,6 +38,7 @@
       background: linear-gradient(90deg, #fff, #d9a8ff, #a980ff);
       color: transparent;
       background-clip: text;
+      -webkit-background-clip: text;
     }
 
     p { color: #c6afd9; }
@@ -67,6 +70,11 @@
 
     button.active { background: #63339a; }
 
+    button:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 3px;
+    }
+
     #game {
       min-height: 300px;
       display: grid;
@@ -77,12 +85,17 @@
       overflow: hidden;
     }
 
-    .game-content { padding: 24px; }
+    .game-content {
+      width: 100%;
+      padding: 24px;
+    }
 
     canvas {
       display: block;
-      width: min(100%, 560px);
+      width: 100%;
+      max-width: 560px;
       height: auto;
+      margin: auto;
       border-radius: 10px;
       background: #090611;
       touch-action: none;
@@ -95,6 +108,12 @@
     }
 
     .big-emoji { font-size: 3rem; }
+
+    .hint {
+      font-size: .9rem;
+      opacity: .8;
+      line-height: 1.6;
+    }
 
     .target {
       width: 90px;
@@ -113,9 +132,15 @@
 
     .target:active { transform: scale(.9); }
 
-    .hint { font-size: .9rem; opacity: .8; }
+    @media (max-width: 500px) {
+      main { padding: 18px; }
+      .game-content { padding: 12px; }
+      nav { gap: 7px; }
+      nav button { padding: 9px 12px; }
+    }
   </style>
 </head>
+
 <body>
   <main>
     <h1>Cosmic Mini Games</h1>
@@ -133,364 +158,515 @@
   <script>
     const gameBox = document.querySelector("#game");
     const gameButtons = [...document.querySelectorAll("nav button")];
-    let animationId;
 
+    let animationId = null;
+    let pongCleanup = null;
+
+    // Stop animations and remove game-specific event listeners.
     function stopGame() {
-      cancelAnimationFrame(animationId);
-      animationId = null;
+      if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+
+      if (pongCleanup) {
+        pongCleanup();
+        pongCleanup = null;
+      }
     }
 
     function setActive(name) {
-      gameButtons.forEach(button =>
-        button.classList.toggle("active", button.dataset.game === name)
-      );
+      gameButtons.forEach(button => {
+        button.classList.toggle(
+          "active",
+          button.dataset.game === name
+        );
+      });
     }
 
-   
-function showPong() {
-  stopGame();
+    // ==========================================
+    // PONG
+    // ==========================================
 
-  gameBox.innerHTML = `
-    <div class="game-content">
-      <p class="score">
-        You: <b id="playerScore">0</b>
-        &nbsp;·&nbsp;
-        CPU: <b id="cpuScore">0</b>
-      </p>
-      <canvas id="pong" width="560" height="300"
-        aria-label="Pong game"></canvas>
-      <p class="hint">
-        Move mouse or finger to control your paddle.
-        <br>Use W/S or ↑/↓ keys too!
-      </p>
-      <button id="pausePong">Pause</button>
-      <button id="restartPong">Restart</button>
-    </div>`;
+    function showPong() {
+      stopGame();
 
-  const canvas = document.querySelector("#pong");
-  const ctx = canvas.getContext("2d");
+      gameBox.innerHTML = `
+        <div class="game-content">
+          <p class="score">
+            You: <b id="playerScore">0</b>
+            &nbsp;·&nbsp;
+            CPU: <b id="cpuScore">0</b>
+          </p>
 
-  const playerScoreEl = document.querySelector("#playerScore");
-  const cpuScoreEl = document.querySelector("#cpuScore");
+          <canvas
+            id="pong"
+            width="560"
+            height="300"
+            aria-label="Pong game">
+          </canvas>
 
-  const paddleH = 68;
-  const paddleW = 10;
-  const ballR = 8;
+          <p class="hint">
+            Move your mouse or finger to control your paddle.
+            <br>
+            Keyboard: W / S or ↑ / ↓
+          </p>
 
-  let playerY = 116;
-  let cpuY = 116;
+          <button id="pausePong">Pause</button>
+          <button id="restartPong">Restart</button>
+        </div>
+      `;
 
-  let ballX = 280;
-  let ballY = 150;
-  let ballVX = 4;
-  let ballVY = 2;
+      const canvas = document.querySelector("#pong");
+      const ctx = canvas.getContext("2d");
 
-  let playerScore = 0;
-  let cpuScore = 0;
+      const playerScoreEl = document.querySelector("#playerScore");
+      const cpuScoreEl = document.querySelector("#cpuScore");
+      const pauseButton = document.querySelector("#pausePong");
+      const restartButton = document.querySelector("#restartPong");
 
-  let paused = false;
-  let keys = {};
+      const WIDTH = canvas.width;
+      const HEIGHT = canvas.height;
 
-  function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-  }
+      const paddleW = 10;
+      const paddleH = 68;
+      const ballR = 8;
 
-  function movePlayer(event) {
-    const rect = canvas.getBoundingClientRect();
-    const scaleY = canvas.height / rect.height;
+      const playerX = 24;
+      const cpuX = WIDTH - 34;
 
-    playerY = clamp(
-      (event.clientY - rect.top) * scaleY - paddleH / 2,
-      0,
-      canvas.height - paddleH
-    );
-  }
+      let playerY = (HEIGHT - paddleH) / 2;
+      let cpuY = (HEIGHT - paddleH) / 2;
 
-  canvas.addEventListener("pointermove", movePlayer);
+      let ballX = WIDTH / 2;
+      let ballY = HEIGHT / 2;
 
-  window.addEventListener("keydown", keyDown);
-  window.addEventListener("keyup", keyUp);
+      let ballVX = 4;
+      let ballVY = 2;
 
-  function keyDown(e) {
-    if (["ArrowUp", "ArrowDown", "w", "s", "W", "S"].includes(e.key)) {
-      e.preventDefault();
-    }
-    keys[e.key.toLowerCase()] = true;
-  }
+      let playerScore = 0;
+      let cpuScore = 0;
 
-  function keyUp(e) {
-    keys[e.key.toLowerCase()] = false;
-  }
+      let paused = false;
+      let keys = {};
 
-  function resetBall(direction) {
-    ballX = canvas.width / 2;
-    ballY = canvas.height / 2;
-
-    ballVX = 4 * direction;
-    ballVY = Math.random() * 4 - 2;
-  }
-
-  function restart() {
-    playerScore = 0;
-    cpuScore = 0;
-
-    playerScoreEl.textContent = "0";
-    cpuScoreEl.textContent = "0";
-
-    playerY = 116;
-    cpuY = 116;
-
-    resetBall(Math.random() > 0.5 ? 1 : -1);
-  }
-
-  document.querySelector("#pausePong").onclick = () => {
-    paused = !paused;
-    document.querySelector("#pausePong").textContent =
-      paused ? "Resume" : "Pause";
-  };
-
-  document.querySelector("#restartPong").onclick = restart;
-
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Background
-    ctx.fillStyle = "#090611";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Center line
-    ctx.strokeStyle = "#65417f";
-    ctx.setLineDash([6, 8]);
-    ctx.beginPath();
-    ctx.moveTo(280, 0);
-    ctx.lineTo(280, 300);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Player paddle
-    ctx.fillStyle = "#d8a6ff";
-    ctx.shadowColor = "#c387ff";
-    ctx.shadowBlur = 12;
-    ctx.fillRect(24, playerY, paddleW, paddleH);
-
-    // CPU paddle
-    ctx.fillStyle = "#a777e8";
-    ctx.fillRect(526, cpuY, paddleW, paddleH);
-
-    // Ball
-    ctx.beginPath();
-    ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "#c387ff";
-    ctx.shadowBlur = 16;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    if (!paused) {
-      // Keyboard movement
-      if (keys["arrowup"] || keys["w"]) playerY -= 6;
-      if (keys["arrowdown"] || keys["s"]) playerY += 6;
-
-      playerY = clamp(playerY, 0, canvas.height - paddleH);
-
-      // CPU AI
-      const cpuTarget = ballY - paddleH / 2;
-      cpuY += (cpuTarget - cpuY) * 0.055;
-      cpuY = clamp(cpuY, 0, canvas.height - paddleH);
-
-      // Move ball
-      ballX += ballVX;
-      ballY += ballVY;
-
-      // Wall collisions
-      if (ballY - ballR <= 0 || ballY + ballR >= 300) {
-        ballVY *= -1;
-        ballY = clamp(ballY, ballR, 300 - ballR);
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
       }
 
-      // Player collision
-      if (
-        ballVX < 0 &&
-        ballX - ballR <= 34 &&
-        ballX - ballR >= 24 &&
-        ballY + ballR >= playerY &&
-        ballY - ballR <= playerY + paddleH
-      ) {
-        ballVX = Math.min(Math.abs(ballVX) * 1.04, 10);
-        ballVY += (ballY - (playerY + paddleH / 2)) * 0.12;
+      function resetBall(direction) {
+        ballX = WIDTH / 2;
+        ballY = HEIGHT / 2;
+
+        ballVX = 4 * direction;
+        ballVY = (Math.random() * 4) - 2;
       }
 
-      // CPU collision
-      if (
-        ballVX > 0 &&
-        ballX + ballR >= 526 &&
-        ballX + ballR <= 536 &&
-        ballY + ballR >= cpuY &&
-        ballY - ballR <= cpuY + paddleH
-      ) {
-        ballVX = -Math.min(Math.abs(ballVX) * 1.04, 10);
-        ballVY += (ballY - (cpuY + paddleH / 2)) * 0.12;
+      function restart() {
+        playerScore = 0;
+        cpuScore = 0;
+
+        playerScoreEl.textContent = "0";
+        cpuScoreEl.textContent = "0";
+
+        playerY = (HEIGHT - paddleH) / 2;
+        cpuY = (HEIGHT - paddleH) / 2;
+
+        paused = false;
+        pauseButton.textContent = "Pause";
+
+        keys = {};
+
+        resetBall(Math.random() < 0.5 ? 1 : -1);
       }
 
-      // Limit vertical speed
-      ballVY = clamp(ballVY, -7, 7);
+      // Mouse and touch controls.
+      function movePlayer(event) {
+        const rect = canvas.getBoundingClientRect();
 
-      // Scoring
-      if (ballX < 0) {
-        cpuScore++;
-        cpuScoreEl.textContent = cpuScore;
-        resetBall(-1);
+        const scaleY = HEIGHT / rect.height;
+
+        playerY = clamp(
+          (event.clientY - rect.top) * scaleY - paddleH / 2,
+          0,
+          HEIGHT - paddleH
+        );
       }
-
-      if (ballX > canvas.width) {
-        playerScore++;
-        playerScoreEl.textContent = playerScore;
-        resetBall(1);
-      }
-    }
-
-    animationId = requestAnimationFrame(draw);
-  }
-
-  draw();
-}
 
       canvas.addEventListener("pointermove", movePlayer);
+      canvas.addEventListener("pointerdown", movePlayer);
 
-      function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Keyboard controls.
+      function keyDown(event) {
+        const key = event.key.toLowerCase();
 
-        ctx.strokeStyle = "#65417f";
-        ctx.setLineDash([6, 8]);
-        ctx.beginPath();
-        ctx.moveTo(canvas.width / 2, 0);
-        ctx.lineTo(canvas.width / 2, canvas.height);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        if (["arrowup", "arrowdown", "w", "s"].includes(key)) {
+          event.preventDefault();
+          keys[key] = true;
+        }
+      }
 
-        ctx.fillStyle = "#d8a6ff";
-        ctx.fillRect(24, playerY, paddleW, paddleH);
-        ctx.fillStyle = "#a777e8";
-        ctx.fillRect(canvas.width - 34, cpuY, paddleW, paddleH);
+      function keyUp(event) {
+        keys[event.key.toLowerCase()] = false;
+      }
 
-        ctx.beginPath();
-        ctx.arc(ballX, ballY, 8, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff";
-        ctx.shadowColor = "#c387ff";
-        ctx.shadowBlur = 14;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      function clearKeys() {
+        keys = {};
+      }
+
+      window.addEventListener("keydown", keyDown);
+      window.addEventListener("keyup", keyUp);
+      window.addEventListener("blur", clearKeys);
+
+      // Pause button.
+      pauseButton.addEventListener("click", () => {
+        paused = !paused;
+
+        pauseButton.textContent = paused ? "Resume" : "Pause";
+
+        if (paused) clearKeys();
+      });
+
+      // Restart button.
+      restartButton.addEventListener("click", restart);
+
+      // Remove listeners when switching games.
+      pongCleanup = () => {
+        canvas.removeEventListener("pointermove", movePlayer);
+        canvas.removeEventListener("pointerdown", movePlayer);
+
+        window.removeEventListener("keydown", keyDown);
+        window.removeEventListener("keyup", keyUp);
+        window.removeEventListener("blur", clearKeys);
+      };
+
+      function bounceOffPaddle(paddleY, direction) {
+        const hitPosition =
+          (ballY - (paddleY + paddleH / 2)) / (paddleH / 2);
+
+        const angle = hitPosition * 0.9;
+
+        const speed = Math.min(
+          Math.hypot(ballVX, ballVY) * 1.04,
+          11
+        );
+
+        ballVX = direction * speed * Math.cos(angle);
+        ballVY = speed * Math.sin(angle);
+
+        // Keep the ball moving horizontally.
+        ballVX = direction * Math.max(Math.abs(ballVX), 3);
+      }
+
+      function update() {
+        if (paused) return;
+
+        // Player keyboard movement.
+        if (keys["arrowup"] || keys["w"]) {
+          playerY -= 6;
+        }
+
+        if (keys["arrowdown"] || keys["s"]) {
+          playerY += 6;
+        }
+
+        playerY = clamp(playerY, 0, HEIGHT - paddleH);
+
+        // CPU AI.
+        const cpuTarget = ballY - paddleH / 2;
+
+        // CPU reacts more slowly when the ball moves away.
+        const cpuSpeed = ballVX > 0 ? 0.075 : 0.035;
+
+        const difference = cpuTarget - cpuY;
+
+        cpuY += clamp(
+          difference * cpuSpeed,
+          -4.5,
+          4.5
+        );
+
+        cpuY = clamp(cpuY, 0, HEIGHT - paddleH);
+
+        // Remember the previous ball position for collision checks.
+        const previousX = ballX;
 
         ballX += ballVX;
         ballY += ballVY;
 
-        if (ballY < 8 || ballY > canvas.height - 8) ballVY *= -1;
-
-        cpuY += (ballY - (cpuY + paddleH / 2)) * 0.055;
-        cpuY = Math.max(0, Math.min(canvas.height - paddleH, cpuY));
-
-        if (ballX < 34 && ballY > playerY && ballY < playerY + paddleH) {
-          ballVX = Math.abs(ballVX) * 1.04;
-          ballVY += (ballY - (playerY + paddleH / 2)) * 0.04;
+        // Top and bottom wall collisions.
+        if (ballY - ballR <= 0) {
+          ballY = ballR;
+          ballVY = Math.abs(ballVY);
         }
 
-        if (ballX > canvas.width - 34 && ballY > cpuY && ballY < cpuY + paddleH) {
-          ballVX = -Math.abs(ballVX) * 1.04;
-          ballVY += (ballY - (cpuY + paddleH / 2)) * 0.04;
+        if (ballY + ballR >= HEIGHT) {
+          ballY = HEIGHT - ballR;
+          ballVY = -Math.abs(ballVY);
         }
 
-        if (ballX < 0) {
+        // Player paddle collision.
+        if (
+          ballVX < 0 &&
+          previousX - ballR >= playerX + paddleW &&
+          ballX - ballR <= playerX + paddleW &&
+          ballY + ballR >= playerY &&
+          ballY - ballR <= playerY + paddleH
+        ) {
+          ballX = playerX + paddleW + ballR;
+          bounceOffPaddle(playerY, 1);
+        }
+
+        // CPU paddle collision.
+        if (
+          ballVX > 0 &&
+          previousX + ballR <= cpuX &&
+          ballX + ballR >= cpuX &&
+          ballY + ballR >= cpuY &&
+          ballY - ballR <= cpuY + paddleH
+        ) {
+          ballX = cpuX - ballR;
+          bounceOffPaddle(cpuY, -1);
+        }
+
+        // Player misses.
+        if (ballX + ballR < 0) {
           cpuScore++;
           cpuScoreEl.textContent = cpuScore;
           resetBall(-1);
-        } else if (ballX > canvas.width) {
+        }
+
+        // CPU misses.
+        if (ballX - ballR > WIDTH) {
           playerScore++;
           playerScoreEl.textContent = playerScore;
           resetBall(1);
         }
-
-        animationId = requestAnimationFrame(draw);
       }
 
-      function resetBall(direction) {
-        ballX = canvas.width / 2;
-        ballY = canvas.height / 2;
-        ballVX = 4 * direction;
-        ballVY = Math.random() * 4 - 2;
+      function draw() {
+        // Background.
+        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+        ctx.fillStyle = "#090611";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        // Center divider.
+        ctx.strokeStyle = "#65417f";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+
+        ctx.beginPath();
+        ctx.moveTo(WIDTH / 2, 0);
+        ctx.lineTo(WIDTH / 2, HEIGHT);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+
+        // Player paddle.
+        ctx.shadowColor = "#c387ff";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#d8a6ff";
+
+        ctx.fillRect(
+          playerX,
+          playerY,
+          paddleW,
+          paddleH
+        );
+
+        // CPU paddle.
+        ctx.fillStyle = "#a777e8";
+
+        ctx.fillRect(
+          cpuX,
+          cpuY,
+          paddleW,
+          paddleH
+        );
+
+        // Ball.
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "#c387ff";
+        ctx.shadowBlur = 18;
+
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Pause overlay.
+        if (paused) {
+          ctx.fillStyle = "#10091fbb";
+          ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+          ctx.fillStyle = "#f5eaff";
+          ctx.font = "bold 30px system-ui";
+          ctx.textAlign = "center";
+
+          ctx.shadowColor = "#bc75ff";
+          ctx.shadowBlur = 15;
+
+          ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 2);
+
+          ctx.shadowBlur = 0;
+        }
       }
 
-      draw();
+      function gameLoop() {
+        update();
+        draw();
+
+        animationId = requestAnimationFrame(gameLoop);
+      }
+
+      gameLoop();
     }
+
+    // ==========================================
+    // COSMIC CLICKER
+    // ==========================================
 
     function showClicker() {
       stopGame();
+
       let score = 0;
+
       gameBox.innerHTML = `
         <div class="game-content">
           <div class="big-emoji">🌌</div>
+
           <h2>Cosmic Clicker</h2>
-          <p>Stars collected: <b id="clickScore">0</b></p>
-          <button id="starButton">Collect a star ✨</button>
-        </div>`;
+
+          <p>
+            Stars collected:
+            <b id="clickScore">0</b>
+          </p>
+
+          <button id="starButton">
+            Collect a star ✨
+          </button>
+        </div>
+      `;
+
+      const scoreEl = document.querySelector("#clickScore");
+
       document.querySelector("#starButton").addEventListener("click", () => {
-        document.querySelector("#clickScore").textContent = ++score;
+        score++;
+        scoreEl.textContent = score;
       });
     }
 
+    // ==========================================
+    // MEMORY MATCH
+    // ==========================================
+
     function showMemory() {
       stopGame();
-      const symbols = ["🪐", "🌙", "⭐", "☄️", "🌍", "👾"];
-      let cards = [...symbols, ...symbols].sort(() => Math.random() - 0.5);
-      let opened = [], matched = 0, locked = false;
+
+      const symbols = [
+        "🪐", "🌙", "⭐", "☄️", "🌍", "👾"
+      ];
+
+      let cards = [...symbols, ...symbols]
+        .sort(() => Math.random() - 0.5);
+
+      let opened = [];
+      let matched = 0;
+      let locked = false;
 
       gameBox.innerHTML = `
         <div class="game-content">
           <h2>Memory Match</h2>
+
           <p>Find all the matching space symbols.</p>
-          <div id="cards" style="display:grid;grid-template-columns:repeat(4,60px);gap:9px;justify-content:center"></div>
-          <p id="memoryStatus" class="hint"></p>
-        </div>`;
+
+          <div
+            id="cards"
+            style="
+              display:grid;
+              grid-template-columns:repeat(4,60px);
+              gap:9px;
+              justify-content:center;
+            ">
+          </div>
+
+          <p id="memoryStatus" class="hint">
+            Find all 6 pairs!
+          </p>
+        </div>
+      `;
 
       const area = document.querySelector("#cards");
       const status = document.querySelector("#memoryStatus");
 
-      cards.forEach((symbol, index) => {
+      cards.forEach((symbol) => {
         const card = document.createElement("button");
+
         card.textContent = "✦";
         card.setAttribute("aria-label", "Hidden card");
         card.style.padding = "12px 0";
+
         card.addEventListener("click", () => {
-          if (locked || card.dataset.open || card.dataset.matched) return;
+          if (
+            locked ||
+            card.dataset.open ||
+            card.dataset.matched
+          ) {
+            return;
+          }
+
           card.textContent = symbol;
           card.dataset.open = "yes";
+
           opened.push({ card, symbol });
 
           if (opened.length === 2) {
             locked = true;
+
             if (opened[0].symbol === opened[1].symbol) {
               opened.forEach(item => {
                 item.card.dataset.matched = "yes";
                 item.card.style.background = "#4a2867";
               });
+
               matched += 2;
               opened = [];
               locked = false;
-              if (matched === cards.length) status.textContent = "You found them all! ✨";
+
+              if (matched === cards.length) {
+                status.textContent = "You found them all! ✨";
+              } else {
+                status.textContent = "Match found! Keep going! ⭐";
+              }
+
             } else {
+              status.textContent = "Not a match. Try again!";
+
+              const previousOpened = [...opened];
+
               setTimeout(() => {
-                opened.forEach(item => {
+                previousOpened.forEach(item => {
                   item.card.textContent = "✦";
                   delete item.card.dataset.open;
                 });
+
                 opened = [];
                 locked = false;
               }, 750);
             }
           }
         });
+
         area.appendChild(card);
       });
     }
+
+    // ==========================================
+    // GAME SELECTION
+    // ==========================================
 
     const games = {
       pong: showPong,
@@ -501,11 +677,15 @@ function showPong() {
     gameButtons.forEach(button => {
       button.addEventListener("click", () => {
         const name = button.dataset.game;
+
+        if (!games[name]) return;
+
         setActive(name);
         games[name]();
       });
     });
 
+    // Start Pong when the page loads.
     showPong();
   </script>
 </body>
