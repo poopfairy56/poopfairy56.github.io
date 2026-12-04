@@ -685,8 +685,11 @@
       });
     });
 
-    // Start Pong when the page loads.
-    showPong();
+   // Start Pong when the page loads.
+window.addEventListener("DOMContentLoaded", () => {
+  setActive("pong");
+  showPong();
+});
   </script>
 </body>
 </html>
