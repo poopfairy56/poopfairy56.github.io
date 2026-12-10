@@ -1,16 +1,195 @@
 <!DOCTYPE html>
 <html lang="en">
-  let snake;
-let food;
-let direction;
-let nextDirection;
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cosmic Snake</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: #f5eaff;
+  font-family: system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse at 15% 20%, #48216f 0, transparent 35%),
+    radial-gradient(ellipse at 85% 80%, #291450 0, transparent 40%),
+    #10091f;
+}
+
+main {
+  width: min(95vw, 600px);
+  padding: 28px;
+  text-align: center;
+  border: 1px solid #bc75ff66;
+  border-radius: 24px;
+  background: #180d2ddd;
+  box-shadow: 0 0 60px #9d45ff33;
+}
+
+h1 {
+  margin: 0;
+  color: #d9a5ff;
+  font-size: 42px;
+  text-shadow: 0 0 18px #b45cff;
+}
+
+.subtitle {
+  color: #c7a9df;
+  margin: 5px 0 22px;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border: 1px solid #bc75ff44;
+  border-radius: 12px;
+  background: #10091f;
+}
+
+.stats span {
+  color: #d9a5ff;
+  font-weight: bold;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1;
+  margin: auto;
+  border: 2px solid #a957ed;
+  border-radius: 12px;
+  background: #0d0719;
+  box-shadow: 0 0 25px #a957ed44;
+}
+
+.message {
+  min-height: 28px;
+  margin: 14px 0;
+  color: #d9a5ff;
+}
+
+button {
+  border: 1px solid #bc75ff;
+  border-radius: 12px;
+  padding: 12px 22px;
+  color: white;
+  background: #291442;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #63318d;
+  box-shadow: 0 0 20px #b45cff88;
+  transform: translateY(-2px);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 55px);
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.controls button {
+  padding: 10px;
+  font-size: 20px;
+}
+
+.empty { visibility: hidden; }
+
+.instructions {
+  margin-top: 18px;
+  color: #bda5d1;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<main>
+  <h1>🐍 Cosmic Snake</h1>
+  <div class="subtitle">Eat. Grow. Survive the cosmos.</div>
+
+  <div class="stats">
+    <div>Score: <span id="score">0</span></div>
+    <div>Best: <span id="best">0</span></div>
+  </div>
+
+  <canvas id="game" width="440" height="440"></canvas>
+
+  <div class="message" id="message">
+    Press Start to begin your adventure!
+  </div>
+
+  <button id="startBtn">Start Game</button>
+
+  <div class="controls">
+    <button class="empty"> </button>
+    <button data-dir="up">▲</button>
+    <button class="empty"> </button>
+    <button data-dir="left">◀</button>
+    <button data-dir="down">▼</button>
+    <button data-dir="right">▶</button>
+  </div>
+
+  <div class="instructions">
+    Use WASD or arrow keys to move.<br>
+    Eat the glowing stars to grow. Don't hit yourself or the walls!
+  </div>
+</main>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const scoreDisplay = document.getElementById("score");
+const bestDisplay = document.getElementById("best");
+const message = document.getElementById("message");
+const startBtn = document.getElementById("startBtn");
+
+const tile = 20;
+const tiles = canvas.width / tile;
+
+let snake = [];
+let food = {};
+let direction = {x: 1, y: 0};
+let nextDirection = {x: 1, y: 0};
 let score = 0;
-let best = Number(localStorage.getItem("cosmicSnakeBest")) || 0;
+let best = 0;
 let running = false;
-let gameOver = false;
-let loop;
+let loop = null;
+
+try {
+  best = Number(localStorage.getItem("cosmicSnakeBest")) || 0;
+} catch (error) {
+  best = 0;
+}
 
 bestDisplay.textContent = best;
+
+function placeFood() {
+  do {
+    food = {
+      x: Math.floor(Math.random() * tiles),
+      y: Math.floor(Math.random() * tiles)
+    };
+  } while (snake.some(part =>
+    part.x === food.x && part.y === food.y
+  ));
+}
 
 function resetGame() {
   snake = [
@@ -27,25 +206,12 @@ function resetGame() {
   placeFood();
 
   running = true;
-  gameOver = false;
-
   message.textContent = "Good luck, space explorer!";
   startBtn.textContent = "Restart Game";
 
   clearInterval(loop);
   draw();
   loop = setInterval(update, 115);
-}
-
-function placeFood() {
-  do {
-    food = {
-      x: Math.floor(Math.random() * tiles),
-      y: Math.floor(Math.random() * tiles)
-    };
-  } while (snake.some(part =>
-    part.x === food.x && part.y === food.y
-  ));
 }
 
 function update() {
@@ -59,7 +225,6 @@ function update() {
   };
 
   const eating = head.x === food.x && head.y === food.y;
-
   const bodyToCheck = eating ? snake : snake.slice(0, -1);
 
   const hitWall =
@@ -84,7 +249,9 @@ function update() {
     if (score > best) {
       best = score;
       bestDisplay.textContent = best;
-      localStorage.setItem("cosmicSnakeBest", best);
+      try {
+        localStorage.setItem("cosmicSnakeBest", best);
+      } catch (error) {}
     }
 
     placeFood();
@@ -99,7 +266,6 @@ function draw() {
   ctx.fillStyle = "#0d0719";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle cosmic grid
   ctx.strokeStyle = "#3c2055";
   ctx.lineWidth = 0.5;
 
@@ -115,7 +281,7 @@ function draw() {
     ctx.stroke();
   }
 
-  // Draw food
+  // Glowing food
   ctx.shadowColor = "#ff65e8";
   ctx.shadowBlur = 18;
   ctx.fillStyle = "#ff65e8";
@@ -130,7 +296,7 @@ function draw() {
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Draw snake
+  // Snake
   snake.forEach((part, index) => {
     ctx.fillStyle = index === 0 ? "#e0a0ff" : "#a957ed";
     ctx.shadowColor = "#b45cff";
@@ -149,7 +315,6 @@ function draw() {
 
 function endGame() {
   running = false;
-  gameOver = true;
   clearInterval(loop);
 
   message.textContent = "Game Over! Final score: " + score;
@@ -163,15 +328,11 @@ function endGame() {
   ctx.textAlign = "center";
   ctx.fillStyle = "#e0a0ff";
   ctx.font = "bold 34px system-ui";
-  ctx.fillText("GAME OVER", canvas.width / 2, 205);
+  ctx.fillText("GAME OVER", 220, 205);
 
   ctx.font = "18px system-ui";
   ctx.fillStyle = "#f5eaff";
-  ctx.fillText(
-    "Score: " + score,
-    canvas.width / 2,
-    245
-  );
+  ctx.fillText("Score: " + score, 220, 245);
 }
 
 function changeDirection(dir) {
@@ -187,7 +348,6 @@ function changeDirection(dir) {
   const chosen = directions[dir];
   if (!chosen) return;
 
-  // Prevent reversing into yourself
   if (
     chosen.x === -direction.x &&
     chosen.y === -direction.y
@@ -224,7 +384,7 @@ document.querySelectorAll("[data-dir]").forEach(button => {
 
 startBtn.addEventListener("click", resetGame);
 
-// Show a preview before starting
+// Initial preview
 snake = [
   {x: 10, y: 11},
   {x: 9, y: 11},
@@ -232,7 +392,7 @@ snake = [
 ];
 food = {x: 15, y: 8};
 draw();
-
 </script>
+
 </body>
 </html>
