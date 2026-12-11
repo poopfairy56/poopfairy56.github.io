@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cosmic Pong</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(ellipse at 15% 20%, #48216f 0, transparent 35%),
+        radial-gradient(ellipse at 85% 80%, #291450 0, transparent 40%),
+        #10091f;
+    color: #f5eaff;
+    font-family: system-ui, sans-serif;
+}
+
+main {
+    width: min(94vw, 850px);
+    padding: 30px;
+    text-align: center;
+    border: 1px solid #bc75ff66;
+    border-radius: 24px;
+    background: #180d2ddd;
+    box-shadow: 0 0 60px #9d4dff33;
+}
+
+h1 {
+    font-size: clamp(35px, 7vw, 55px);
+    margin: 0;
+    color: #e4b8ff;
+    text-shadow: 0 0 15px #bd64ff;
+}
+
+.subtitle {
+    color: #c9a5e9;
+    margin-bottom: 20px;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: space-around;
+    margin: 20px 0;
+    font-size: 24px;
+    font-weight: bold;
+    color: #e6c5ff;
+}
+
+canvas {
+    width: 100%;
+    max-width: 750px;
+    border: 2px solid #bd75ff;
+    border-radius: 14px;
+    background: #10091f;
+    box-shadow: 0 0 25px #9d4dff66;
+}
+
+button {
+    margin: 20px 5px 5px;
+    padding: 13px 28px;
+    border: 1px solid #d39aff;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #8e35d1, #54208d);
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    transform: scale(1.06);
+    box-shadow: 0 0 20px #bb69ff;
+}
+
+.instructions {
+    margin-top: 18px;
+    color: #c5a5e5;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+a {
+    display: inline-block;
+    margin-top: 18px;
+    color: #d8a5ff;
+    text-decoration: none;
+}
+
+a:hover {
+    color: white;
+}
+</style>
+</head>
+
+<body>
+
+<main>
+    <h1>✨ COSMIC PONG ✨</h1>
+    <div class="subtitle">A cosmic battle of reflexes!</div>
+
+    <div class="scoreboard">
+        <div>YOU: <span id="playerScore">0</span></div>
+        <div>CPU: <span id="cpuScore">0</span></div>
+    </div>
+
+    <canvas id="game" width="750" height="450"></canvas>
+
+    <div>
+        <button onclick="startGame()">START GAME</button>
+        <button onclick="resetGame()">RESTART</button>
+    </div>
+
+    <div class="instructions">
+        🕹️ Move your paddle using W / S or the UP / DOWN arrows.<br>
+        First player to 5 points wins!
+    </div>
+
+    <a href="index.html">← Back to Cosmic Mini Games</a>
+</main>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const playerScoreText = document.getElementById("playerScore");
+const cpuScoreText = document.getElementById("cpuScore");
+
+let playerScore = 0;
+let cpuScore = 0;
+let running = false;
+let gameOver = false;
+
+const paddleHeight = 90;
+const paddleWidth = 13;
+
+let player = {
+    x: 25,
+    y: 180,
+    speed: 7
+};
+
+let cpu = {
+    x: 712,
+    y: 180,
+    speed: 4.5
+};
+
+let ball = {
+    x: 375,
+    y: 225,
+    dx: 5,
+    dy: 3,
+    radius: 9
+};
+
+let keys = {};
+
+document.addEventListener("keydown", function(e) {
+    keys[e.key.toLowerCase()] = true;
+
+    if (["ArrowUp", "ArrowDown", " "].includes(e.key)) {
+        e.preventDefault();
+    }
+});
+
+document.addEventListener("keyup", function(e) {
+    keys[e.key.toLowerCase()] = false;
+});
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Background
+    ctx.fillStyle = "#10091f";
+    ctx.fillRect(0, 0, 750, 450);
+
+    // Center line
+    ctx.setLineDash([12, 12]);
+    ctx.strokeStyle = "#7136a5";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(375, 0);
+    ctx.lineTo(375, 450);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Player paddle
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#c16aff";
+    ctx.fillStyle = "#c16aff";
+    ctx.fillRect(player.x, player.y, paddleWidth, paddleHeight);
+
+    // CPU paddle
+    ctx.shadowColor = "#a35bff";
+    ctx.fillStyle = "#a35bff";
+    ctx.fillRect(cpu.x, cpu.y, paddleWidth, paddleHeight);
+
+    // Ball
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Start / game over text
+    if (!running) {
+        ctx.fillStyle = "#e3b8ff";
+        ctx.font = "bold 27px Arial";
+        ctx.textAlign = "center";
+
+        let message = gameOver
+            ? (playerScore >= 5 ? "YOU WIN! ✨" : "CPU WINS!")
+            : "PRESS START TO PLAY";
+
+        ctx.fillText(message, 375, 225);
+    }
+}
+
+function movePlayer() {
+    if (keys["w"] || keys["arrowup"]) {
+        player.y -= player.speed;
+    }
+
+    if (keys["s"] || keys["arrowdown"]) {
+        player.y += player.speed;
+    }
+
+    player.y = Math.max(0, Math.min(450 - paddleHeight, player.y));
+}
+
+function moveCPU() {
+    let target = ball.y - paddleHeight / 2;
+
+    if (cpu.y + paddleHeight / 2 < ball.y - 10) {
+        cpu.y += cpu.speed;
+    } else if (cpu.y + paddleHeight / 2 > ball.y + 10) {
+        cpu.y -= cpu.speed;
+    }
+
+    cpu.y = Math.max(0, Math.min(450 - paddleHeight, cpu.y));
+}
+
+function resetBall(direction) {
+    ball.x = 375;
+    ball.y = 225;
+    ball.dx = 5 * direction;
+    ball.dy = (Math.random() * 6) - 3;
+}
+
+function update() {
+    if (!running) return;
+
+    movePlayer();
+    moveCPU();
+
+    ball.x += ball.dx;
+    ball.y += ball.dy;
+
+    // Top and bottom walls
+    if (ball.y - ball.radius <= 0 ||
+        ball.y + ball.radius >= 450) {
+        ball.dy *= -1;
+    }
+
+    // Player collision
+    if (
+        ball.dx < 0 &&
+        ball.x - ball.radius <= player.x + paddleWidth &&
+        ball.x + ball.radius >= player.x &&
+        ball.y >= player.y &&
+        ball.y <= player.y + paddleHeight
+    ) {
+        ball.dx = Math.abs(ball.dx) * 1.05;
+        ball.dy += (ball.y - (player.y + paddleHeight / 2)) * 0.12;
+    }
+
+    // CPU collision
+    if (
+        ball.dx > 0 &&
+        ball.x + ball.radius >= cpu.x &&
+        ball.x - ball.radius <= cpu.x + paddleWidth &&
+        ball.y >= cpu.y &&
+        ball.y <= cpu.y + paddleHeight
+    ) {
+        ball.dx = -Math.abs(ball.dx) * 1.05;
+        ball.dy += (ball.y - (cpu.y + paddleHeight / 2)) * 0.12;
+    }
+
+    // Player scores
+    if (ball.x > 750) {
+        playerScore++;
+        playerScoreText.textContent = playerScore;
+        checkWinner();
+        resetBall(1);
+    }
+
+    // CPU scores
+    if (ball.x < 0) {
+        cpuScore++;
+        cpuScoreText.textContent = cpuScore;
+        checkWinner();
+        resetBall(-1);
+    }
+}
+
+function checkWinner() {
+    if (playerScore >= 5 || cpuScore >= 5) {
+        running = false;
+        gameOver = true;
+    }
+}
+
+function startGame() {
+    if (gameOver) resetGame();
+
+    running = true;
+}
+
+function resetGame() {
+    playerScore = 0;
+    cpuScore = 0;
+
+    playerScoreText.textContent = 0;
+    cpuScoreText.textContent = 0;
+
+    player.y = 180;
+    cpu.y = 180;
+
+    gameOver = false;
+    resetBall(Math.random() > 0.5 ? 1 : -1);
+    running = false;
+
+    draw();
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+draw();
+gameLoop();
+</script>
+
+</body>
+</html>
